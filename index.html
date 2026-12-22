@@ -7,69 +7,164 @@
 <script src="xlsx.full.min.js"></script>
 <style>
   :root{
-    --bg:#f6f7f9; --card:#ffffff; --border:#e3e6ea; --text:#1f2329;
-    --muted:#6b7280; --accent:#2563eb; --accent-h:#1d4ed8;
-    --ok:#16a34a; --warn:#b45309;
+    --bg:#f5f7fb;
+    --ink:#0f172a;          /* slate-900 */
+    --muted:#64748b;        /* slate-500 */
+    --line:#e5eaf1;
+    --card:#ffffff;
+    --brand:#2563eb;        /* blue-600 */
+    --brand-2:#7c3aed;      /* violet-600 */
+    --brand-soft:#eef2ff;
+    --ok:#059669;
+    --warn:#d97706;
+    --danger:#dc2626;
+    --radius:16px;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 10px 30px -14px rgba(16,24,40,.18);
+    --shadow-lg:0 4px 10px rgba(16,24,40,.06),0 24px 50px -20px rgba(37,99,235,.35);
   }
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif;
-       background:var(--bg);color:var(--text);line-height:1.55}
-  .wrap{max-width:1200px;margin:0 auto;padding:24px 16px 60px}
-  h1{font-size:1.5rem;margin:0 0 4px}
-  .sub{color:var(--muted);font-size:.9rem;margin-bottom:20px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
-        padding:18px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-  .row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
-  .field{display:flex;flex-direction:column;gap:4px}
-  .field label{font-size:.82rem;color:var(--muted)}
-  .field input{width:110px;padding:8px 10px;border:1px solid var(--border);
-               border-radius:8px;font-size:.95rem}
-  .drop{border:2px dashed var(--border);border-radius:12px;padding:26px;text-align:center;
-        color:var(--muted);cursor:pointer;transition:.15s}
-  .drop:hover,.drop.drag{border-color:var(--accent);color:var(--accent);background:#f0f6ff}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    position:relative;overflow:hidden;color:#fff;
+    background:linear-gradient(130deg,#1e3a8a 0%,#2563eb 48%,#6d28d9 100%);
+    padding:44px 20px 96px;
+  }
+  .hero::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(800px 300px at 85% -10%,rgba(255,255,255,.18),transparent 60%),
+               radial-gradient(500px 260px at 5% 110%,rgba(125,211,252,.25),transparent 60%);
+    pointer-events:none}
+  .hero-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;
+        background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);
+        font-weight:800;font-size:1.15rem;letter-spacing:.5px;backdrop-filter:blur(4px)}
+  .hero h1{font-size:1.9rem;margin:18px 0 6px;font-weight:800;letter-spacing:.5px}
+  .hero p{color:#dbe6ff;font-size:1rem;margin:0;max-width:640px}
+  .badge-pills{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+  .pill{font-size:.78rem;padding:4px 12px;border-radius:999px;
+        background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22)}
+
+  /* ---------- Layout ---------- */
+  .wrap{max-width:1080px;margin:-56px auto 0;padding:0 16px 64px;position:relative;z-index:2}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        padding:22px 24px;margin-bottom:20px;box-shadow:var(--shadow)}
+  .card h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+           margin:0 0 14px;font-weight:700}
+  .card h2 .ic{vertical-align:-2px;margin-right:6px}
+
+  /* ---------- Controls ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:.8rem;color:var(--muted);font-weight:600}
+  .field .unit{color:var(--muted);font-weight:400}
+  .field input{
+    width:150px;padding:10px 12px;font-size:.95rem;border:1.5px solid var(--line);
+    border-radius:10px;background:#fbfcfe;color:var(--ink);transition:.15s;
+    font-variant-numeric:tabular-nums}
+  .field input:focus{outline:none;border-color:var(--brand);background:#fff;
+    box-shadow:0 0 0 4px rgba(37,99,235,.12)}
+
+  /* ---------- Dropzone ---------- */
+  .drop{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    border:2px dashed #c7d2e4;border-radius:14px;padding:42px 20px;text-align:center;
+    cursor:pointer;color:var(--muted);background:#fbfcfe;transition:.18s}
+  .drop .up-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+    background:var(--brand-soft);color:var(--brand);transition:.18s}
+  .drop b{color:var(--ink);font-size:1.02rem}
+  .drop small{font-size:.8rem;color:var(--muted)}
+  .drop:hover,.drop.drag{border-color:var(--brand);background:#f4f7ff;color:var(--brand)}
+  .drop:hover .up-ic,.drop.drag .up-ic{background:var(--brand);color:#fff;transform:translateY(-2px)}
   .drop input{display:none}
-  .hint{font-size:.82rem;color:var(--muted);margin-top:6px}
-  .summary{font-size:.9rem;color:var(--muted);margin-bottom:10px}
-  .summary b{color:var(--text)}
-  .tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:10px}
-  table{border-collapse:collapse;width:100%;font-size:.82rem;white-space:nowrap}
-  thead th{position:sticky;top:0;background:#eef2f7;z-index:1;padding:8px 10px;
-           text-align:right;font-weight:600;border-bottom:1px solid var(--border)}
-  thead th:first-child,tbody td:first-child{text-align:left;position:sticky;left:0;background:inherit}
-  tbody td{padding:6px 10px;text-align:right;border-bottom:1px solid #f0f2f5}
-  tbody tr.std{background:#fafbfc;color:var(--muted)}
-  tbody tr.low td.lowsig{color:#dc2626;font-weight:600}
-  th.sep,td.sep{background:#e9edf3;min-width:16px;border-left:1px solid #d5dbe3;border-right:1px solid #d5dbe3}
-  tbody tr:hover{background:#f7f9fc}
-  .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
-  button{background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:8px;
-         font-size:.9rem;cursor:pointer;transition:.15s}
-  button:hover{background:var(--accent-h)}
-  button:disabled{background:#c7cdd4;cursor:not-allowed}
-  button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  .err{color:var(--danger);font-size:.88rem;margin-top:10px;display:none}
+  .err.show{display:block}
+
+  /* ---------- Summary chips ---------- */
+  .summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .chip{display:inline-flex;align-items:baseline;gap:6px;font-size:.82rem;color:var(--muted);
+        background:#f4f6fa;border:1px solid var(--line);border-radius:999px;padding:5px 13px}
+  .chip b{color:var(--ink);font-size:.95rem;font-variant-numeric:tabular-nums}
+  .chip.warn{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+  .chip.warn b{color:#c2410c}
+
+  /* ---------- Table ---------- */
+  .tablewrap{overflow:auto;max-height:66vh;border:1px solid var(--line);border-radius:12px;
+             background:#fff}
+  table{border-collapse:collapse;width:100%;font-size:.83rem;white-space:nowrap;
+        font-variant-numeric:tabular-nums}
+  thead th{position:sticky;top:0;z-index:2;background:linear-gradient(#f1f5fb,#e9eef7);
+           padding:10px 12px;text-align:right;font-weight:700;color:#334155;
+           border-bottom:1px solid #dbe3ee;white-space:nowrap}
+  thead th:first-child{text-align:left}
+  tbody td{padding:7px 12px;text-align:right;border-bottom:1px solid #f0f3f8}
+  tbody td:first-child{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;
+                       box-shadow:1px 0 0 #eef1f6}
+  tbody tr:nth-child(even){background:#fafbfe}
+  tbody tr:nth-child(even) td:first-child{background:#fafbfe}
+  tbody tr.std{color:#9aa5b5}
+  tbody tr.low td.lowsig{color:var(--danger);font-weight:700}
+  tbody tr:hover td{background:#f4f7ff}
+  tbody tr:hover td:first-child{background:#f4f7ff}
+  th.sep,td.sep{background:#e7ecf4;min-width:16px;border-left:1px solid #d5dce7;border-right:1px solid #d5dce7}
+
+  /* ---------- Buttons ---------- */
+  .btns{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+  button{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600;
+         border:none;border-radius:10px;padding:11px 20px;cursor:pointer;transition:.16s;
+         font-family:inherit}
+  .btn-primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+               box-shadow:0 6px 16px -6px rgba(37,99,235,.55)}
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 22px -6px rgba(37,99,235,.6)}
+  .btn-ghost{background:#fff;color:var(--brand);border:1.5px solid #c7d6f5}
+  .btn-ghost:hover{background:var(--brand-soft);border-color:var(--brand)}
+  button svg{width:16px;height:16px}
+
+  /* ---------- Steps ---------- */
   .steps{font-size:.86rem;color:var(--muted)}
-  .steps ol{margin:6px 0 0 18px;padding:0}
-  code{background:#eef1f5;padding:1px 5px;border-radius:4px;font-size:.85em}
-  .err{color:#dc2626;font-size:.9rem;margin-top:8px}
+  .steps ol{margin:8px 0 0;padding-left:20px}
+  .steps li{margin:4px 0}
+  code{background:#eef1f6;padding:1px 6px;border-radius:5px;font-size:.85em;color:#1e3a8a}
+
+  footer{text-align:center;color:#9aa5b5;font-size:.8rem;padding:8px 0 40px}
+  @media (max-width:640px){.hero h1{font-size:1.5rem}.controls{flex-direction:column;align-items:stretch}}
 </style>
 </head>
 <body>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="brand">
+      <div class="logo">Ba</div>
+      <div style="font-size:.9rem;opacity:.85;letter-spacing:.05em">LA-ICP-MS · SSB 校正</div>
+    </div>
+    <h1>Ba 同位素 δ 计算器</h1>
+    <p>上传原始数据，自动完成排序、标准-样品-标准校正与 δ 值计算，全程在本地浏览器运行，数据不会上传。</p>
+    <div class="badge-pills">
+      <span class="pill">135/134 · 136/134 · 137/134</span>
+      <span class="pill">NIST 610 标准（Ba-FJ-*）</span>
+      <span class="pill">两组 δ 输出</span>
+    </div>
+  </div>
+</div>
+
 <div class="wrap">
-  <h1>Ba 同位素 δ 计算器</h1>
-  <div class="sub">LA-ICP-MS · 标准-样品-标准（SSB）校正 · 纯本地计算，数据不上传</div>
 
   <div class="card">
-    <div class="row">
+    <h2><span class="ic">⚙</span>参数设置</h2>
+    <div class="controls">
       <div class="field">
-        <label>δ135/134 归一化偏移 (‰)</label>
+        <label>δ135/134 偏移 <span class="unit">(‰)</span></label>
         <input id="off135" type="number" step="any" value="0.16">
       </div>
       <div class="field">
-        <label>δ137/134 归一化偏移 (‰)</label>
+        <label>δ137/134 偏移 <span class="unit">(‰)</span></label>
         <input id="off137" type="number" step="any" value="0.44">
       </div>
       <div class="field">
-        <label>小数位数（显示）</label>
+        <label>显示小数位</label>
         <input id="digits" type="number" value="6" min="0" max="15">
       </div>
     </div>
@@ -77,26 +172,34 @@
 
   <div class="card">
     <label class="drop" id="drop">
-      <div><b>点击选择</b> 或拖入原始数据 .xlsx 文件</div>
-      <div class="hint">读取 Sheet1（Source file / DateTime / Ba135_134 / Ba136_134 / Ba137_134 等列）</div>
+      <span class="up-ic">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </span>
+      <b>点击选择 或 拖入 原始数据 .xlsx 文件</b>
+      <small>读取 Sheet1（Source file / DateTime / Ba135_134 / Ba136_134 / Ba137_134 等列）</small>
       <input type="file" id="file" accept=".xlsx,.xls">
     </label>
     <div class="err" id="err"></div>
   </div>
 
   <div class="card" id="resultCard" style="display:none">
+    <h2><span class="ic">📊</span>计算结果</h2>
     <div class="summary" id="summary"></div>
-    <div class="tablewrap">
-      <table id="tbl"></table>
-    </div>
+    <div class="tablewrap"><table id="tbl"></table></div>
     <div class="btns">
-      <button id="dlXlsx">下载 Excel (.xlsx)</button>
-      <button id="dlCsv" class="ghost">下载 CSV</button>
+      <button class="btn-primary" id="dlXlsx">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载 Excel (.xlsx)
+      </button>
+      <button class="btn-ghost" id="dlCsv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载 CSV
+      </button>
     </div>
   </div>
 
   <div class="card steps">
-    <b>处理流程与公式</b>
+    <h2><span class="ic">🧪</span>处理流程与公式</h2>
     <ol>
       <li>按 <code>DateTime</code> 从老到新排序，提取关键列；</li>
       <li>每个样品取<b>前后相邻两个 NIST610 标准（Ba-FJ-*）比值的平均</b>作参考值 <code>R_std</code>；</li>
@@ -105,6 +208,8 @@
       <li>第二组 δ = 第一组 δ + 偏移量（仅 δ135、δ137，δ136 留空）。</li>
     </ol>
   </div>
+
+  <footer>Ba 同位素 δ 计算器 · 纯前端 · 数据仅在本机处理</footer>
 </div>
 
 <script>
@@ -126,7 +231,6 @@ function cleanName(s){
 function parseDT(s){
   if (s === null || s === undefined) return null;
   let str = String(s).replace(/\(\d+\)/g, '').trim();
-  // 兼容 "14/12/2026 22:33:04.00" 或 "14/12/2026  22:33:04"
   const m = str.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[ T]+(\d{1,2}):(\d{2}):(\d{2})/);
   if (!m) return null;
   return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +m[6]).getTime();
@@ -156,8 +260,6 @@ function processData(aoa, off135, off137){
   rows.sort((a, b) => a.dt - b.dt);
 
   const isStd = i => rows[i].name.startsWith('Ba-FJ');
-
-  // 每个位置前后最近的标准
   const prev = new Array(rows.length).fill(-1);
   const next = new Array(rows.length).fill(-1);
   let p = -1;
@@ -198,7 +300,6 @@ function processData(aoa, off135, off137){
 }
 
 /* ---------- 渲染 ---------- */
-// 列定义：[数据键, 表头]，key 为 null 表示 A/B 组之间的空白分隔列
 const COLS = [
   ['name',   '样品'],
   ['beam',   '137Ba'],
@@ -231,9 +332,11 @@ function renderTable(results, digits){
   const ns = results.filter(r => r._std).length;
   const nsamp = results.filter(r => !r._std).length;
   const nlow = results.filter(r => !r._std && r.beam !== null && r.beam < 1).length;
-  $('summary').innerHTML =
-    `共 <b>${results.length}</b> 行（标准 <b>${ns}</b>，样品 <b>${nsamp}</b>）` +
-    (nlow ? ` · <span style="color:#dc2626">低信号样品（¹³⁷Ba &lt; 1）<b>${nlow}</b> 个</span>` : '');
+  let chips = `<span class="chip"><b>${results.length}</b> 行</span>` +
+              `<span class="chip"><b>${ns}</b> 标准</span>` +
+              `<span class="chip"><b>${nsamp}</b> 样品</span>`;
+  if (nlow) chips += `<span class="chip warn"><b>${nlow}</b> 低信号</span>`;
+  $('summary').innerHTML = chips;
   $('resultCard').style.display = 'block';
 }
 
@@ -265,7 +368,9 @@ function downloadCsv(){
 
 /* ---------- 入口 ---------- */
 function run(ab){
-  $('err').textContent = '';
+  const errEl = $('err');
+  errEl.classList.remove('show');
+  errEl.textContent = '';
   try{
     const wb = XLSX.read(ab, {type:'array'});
     const ws = wb.Sheets['Sheet1'] || wb.Sheets[wb.SheetNames[0]];
@@ -275,8 +380,10 @@ function run(ab){
     const off137 = Number($('off137').value) || 0;
     lastResults = processData(aoa, off135, off137);
     renderTable(lastResults, Math.max(0, Math.min(15, +$('digits').value || 6)));
+    $('resultCard').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
-    $('err').textContent = '处理出错：' + e.message;
+    errEl.textContent = '处理出错：' + e.message;
+    errEl.classList.add('show');
     console.error(e);
   }
 }
