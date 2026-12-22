@@ -39,6 +39,7 @@
   tbody td{padding:6px 10px;text-align:right;border-bottom:1px solid #f0f2f5}
   tbody tr.std{background:#fafbfc;color:var(--muted)}
   tbody tr.low td.lowsig{color:#dc2626;font-weight:600}
+  th.sep,td.sep{background:#e9edf3;min-width:16px;border-left:1px solid #d5dbe3;border-right:1px solid #d5dbe3}
   tbody tr:hover{background:#f7f9fc}
   .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
   button{background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:8px;
@@ -173,15 +174,12 @@ function processData(aoa, off135, off137){
 
   return rows.map((r, i) => {
     const o = {
-      name: r.name, '137Ba': r.beam,
-      '135/134': r.r135, '135_2SE': r.s135,
-      '136/134': r.r136, '136_2SE': r.s136,
-      '137/134': r.r137, '137_2SE': r.s137,
-      d135_A: null, d135_A_2SE: null,
-      d136_A: null, d136_A_2SE: null,
-      d137_A: null, d137_A_2SE: null,
-      d135_B: null, d135_B_2SE: null,
-      d137_B: null, d137_B_2SE: null,
+      name: r.name, beam: r.beam,
+      r135: r.r135, r135s: r.s135,
+      r136: r.r136, r136s: r.s136,
+      r137: r.r137, r137s: r.s137,
+      d135A: null, d135As: null, d136A: null, d136As: null, d137A: null, d137As: null,
+      d135B: null, d135Bs: null, d136B: null, d136Bs: null, d137B: null, d137Bs: null,
       _std: isStd(i)
     };
     if (o._std) return o;
@@ -191,29 +189,39 @@ function processData(aoa, off135, off137){
       const d = calcDelta(r['r'+iso], r['s'+iso],
                           rows[pp]['r'+iso], rows[pp]['s'+iso],
                           rows[nn]['r'+iso], rows[nn]['s'+iso]);
-      o['d'+iso+'_A'] = d.delta;   o['d'+iso+'_A_2SE'] = d.se2;
+      o['d'+iso+'A'] = d.delta;   o['d'+iso+'As'] = d.se2;
     }
-    o.d135_B = o.d135_A + off135;  o.d135_B_2SE = o.d135_A_2SE;
-    o.d137_B = o.d137_A + off137;  o.d137_B_2SE = o.d137_A_2SE;
+    o.d135B = o.d135A + off135;  o.d135Bs = o.d135As;
+    o.d137B = o.d137A + off137;  o.d137Bs = o.d137As;
     return o;
   });
 }
 
 /* ---------- 渲染 ---------- */
-const COLS = ['name','137Ba','135/134','135_2SE','136/134','136_2SE','137/134','137_2SE',
-              'd135_A','d135_A_2SE','d136_A','d136_A_2SE','d137_A','d137_A_2SE',
-              'd135_B','d135_B_2SE','d137_B','d137_B_2SE'];
-const NUMCOLS = COLS.filter(c => c !== 'name');
+// 列定义：[数据键, 表头]，key 为 null 表示 A/B 组之间的空白分隔列
+const COLS = [
+  ['name',   '样品'],
+  ['beam',   '137Ba'],
+  ['r135',   '135/134'], ['r135s', '2SE'],
+  ['r136',   '136/134'], ['r136s', '2SE'],
+  ['r137',   '137/134'], ['r137s', '2SE'],
+  ['d135A',  'δ135/134'], ['d135As', '2SE'],
+  ['d136A',  'δ136/134'], ['d136As', '2SE'],
+  ['d137A',  'δ137/134'], ['d137As', '2SE'],
+  [null,     ''],
+  ['d135B',  'δ135/134'], ['d135Bs', '2SE'],
+  ['d136B',  'δ136/134'], ['d136Bs', '2SE'],
+  ['d137B',  'δ137/134'], ['d137Bs', '2SE'],
+];
 
 function renderTable(results, digits){
-  const thead = '<tr><th>样品</th>' + COLS.slice(1).map(c => `<th>${c}</th>`).join('') + '</tr>';
+  const thead = '<tr>' + COLS.map(([k,h]) => k === null ? '<th class="sep"></th>' : `<th>${h}</th>`).join('') + '</tr>';
   const tbody = results.map(r => {
-    const cls = r._std ? 'std' : (r['137Ba'] !== null && r['137Ba'] < 1 ? 'low' : '');
-    const tds = COLS.map(c => {
-      let v;
-      if (c === 'name') v = r.name;
-      else v = fmt(r[c], digits);
-      const lowcls = (c === '137Ba' && r['137Ba'] !== null && r['137Ba'] < 1) ? ' class="lowsig"' : '';
+    const cls = r._std ? 'std' : (r.beam !== null && r.beam < 1 ? 'low' : '');
+    const tds = COLS.map(([k,h]) => {
+      if (k === null) return '<td class="sep"></td>';
+      let v = (k === 'name') ? r.name : fmt(r[k], digits);
+      const lowcls = (k === 'beam' && r.beam !== null && r.beam < 1) ? ' class="lowsig"' : '';
       return `<td${lowcls}>${v}</td>`;
     }).join('');
     return `<tr class="${cls}">${tds}</tr>`;
@@ -222,7 +230,7 @@ function renderTable(results, digits){
 
   const ns = results.filter(r => r._std).length;
   const nsamp = results.filter(r => !r._std).length;
-  const nlow = results.filter(r => !r._std && r['137Ba'] !== null && r['137Ba'] < 1).length;
+  const nlow = results.filter(r => !r._std && r.beam !== null && r.beam < 1).length;
   $('summary').innerHTML =
     `共 <b>${results.length}</b> 行（标准 <b>${ns}</b>，样品 <b>${nsamp}</b>）` +
     (nlow ? ` · <span style="color:#dc2626">低信号样品（¹³⁷Ba &lt; 1）<b>${nlow}</b> 个</span>` : '');
@@ -230,22 +238,22 @@ function renderTable(results, digits){
 }
 
 /* ---------- 下载 ---------- */
-function sheetFromResults(results, digits){
-  const aoa = [COLS.slice()];
+function sheetFromResults(results){
+  const aoa = [COLS.map(([k,h]) => h)];
   for (const r of results){
-    aoa.push(COLS.map(c => c === 'name' ? r.name : (r[c] === null ? null : r[c])));
+    aoa.push(COLS.map(([k,h]) => k === null ? null : (k === 'name' ? r.name : (r[k] === null ? null : r[k]))));
   }
   return aoa;
 }
 function downloadXlsx(){
-  const aoa = sheetFromResults(lastResults, +$('digits').value);
+  const aoa = sheetFromResults(lastResults);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
   XLSX.writeFile(wb, 'Ba_处理结果.xlsx');
 }
 function downloadCsv(){
-  const aoa = sheetFromResults(lastResults, +$('digits').value);
+  const aoa = sheetFromResults(lastResults);
   const csv = aoa.map(row => row.map(v => v === null ? '' : v).join(',')).join('\n');
   const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a');
