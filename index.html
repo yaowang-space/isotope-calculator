@@ -175,9 +175,9 @@
       <span class="up-ic">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
       </span>
-      <b>点击选择 或 拖入 原始数据 .xlsx 文件</b>
-      <small>读取 Sheet1（Source file / DateTime / Ba135_134 / Ba136_134 / Ba137_134 等列）</small>
-      <input type="file" id="file" accept=".xlsx,.xls">
+      <b>点击选择 或 拖入 原始数据文件</b>
+      <small>支持 <b>.xlsx</b> 或 <b>.txt</b>（制表符分隔），读取 Source file / DateTime / Ba135_134 / Ba136_134 / Ba137_134 等列</small>
+      <input type="file" id="file" accept=".xlsx,.xls,.txt,.tsv,.csv">
     </label>
     <div class="err" id="err"></div>
   </div>
@@ -366,32 +366,50 @@ function downloadCsv(){
   URL.revokeObjectURL(a.href);
 }
 
+/* ---------- 读取：.xlsx 与 .txt(TSV) 两种格式 ---------- */
+function aoaFromXlsx(ab){
+  const wb = XLSX.read(ab, {type:'array'});
+  const ws = wb.Sheets['Sheet1'] || wb.Sheets[wb.SheetNames[0]];
+  if (!ws) throw new Error('找不到工作表');
+  return XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+}
+function aoaFromTxt(text){
+  return text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).map(line => line.split('\t'));
+}
+function readFile(f){
+  const name = f.name.toLowerCase();
+  if (name.endsWith('.txt') || name.endsWith('.tsv') || name.endsWith('.csv')){
+    return f.text().then(aoaFromTxt);
+  }
+  return f.arrayBuffer().then(aoaFromXlsx);
+}
+function showError(msg){
+  const el = $('err');
+  el.textContent = msg;
+  el.classList.add('show');
+  console.error(msg);
+}
+
 /* ---------- 入口 ---------- */
-function run(ab){
+function run(aoa){
   const errEl = $('err');
   errEl.classList.remove('show');
   errEl.textContent = '';
   try{
-    const wb = XLSX.read(ab, {type:'array'});
-    const ws = wb.Sheets['Sheet1'] || wb.Sheets[wb.SheetNames[0]];
-    if (!ws) throw new Error('找不到 Sheet1');
-    const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
     const off135 = Number($('off135').value) || 0;
     const off137 = Number($('off137').value) || 0;
     lastResults = processData(aoa, off135, off137);
     renderTable(lastResults, Math.max(0, Math.min(15, +$('digits').value || 6)));
     $('resultCard').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
-    errEl.textContent = '处理出错：' + e.message;
-    errEl.classList.add('show');
-    console.error(e);
+    showError('处理出错：' + e.message);
   }
 }
 
 $('drop').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', e => {
   const f = e.target.files[0];
-  if (f) f.arrayBuffer().then(run);
+  if (f) readFile(f).then(run).catch(err => showError('读取失败：' + err.message));
 });
 ['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => {
   e.preventDefault(); $('drop').classList.add('drag');
@@ -401,7 +419,7 @@ $('file').addEventListener('change', e => {
 }));
 $('drop').addEventListener('drop', e => {
   const f = e.dataTransfer.files[0];
-  if (f) f.arrayBuffer().then(run);
+  if (f) readFile(f).then(run).catch(err => showError('读取失败：' + err.message));
 });
 $('dlXlsx').addEventListener('click', downloadXlsx);
 $('dlCsv').addEventListener('click', downloadCsv);
