@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ba 同位素 δ 计算器</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --border:#e3e6ea; --text:#1f2329;
+    --muted:#6b7280; --accent:#2563eb; --accent-h:#1d4ed8;
+    --ok:#16a34a; --warn:#b45309;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"Segoe UI","Microsoft YaHei",Roboto,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.55}
+  .wrap{max-width:1200px;margin:0 auto;padding:24px 16px 60px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.9rem;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+        padding:18px;margin-bottom:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:.82rem;color:var(--muted)}
+  .field input{width:110px;padding:8px 10px;border:1px solid var(--border);
+               border-radius:8px;font-size:.95rem}
+  .drop{border:2px dashed var(--border);border-radius:12px;padding:26px;text-align:center;
+        color:var(--muted);cursor:pointer;transition:.15s}
+  .drop:hover,.drop.drag{border-color:var(--accent);color:var(--accent);background:#f0f6ff}
+  .drop input{display:none}
+  .hint{font-size:.82rem;color:var(--muted);margin-top:6px}
+  .summary{font-size:.9rem;color:var(--muted);margin-bottom:10px}
+  .summary b{color:var(--text)}
+  .tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:.82rem;white-space:nowrap}
+  thead th{position:sticky;top:0;background:#eef2f7;z-index:1;padding:8px 10px;
+           text-align:right;font-weight:600;border-bottom:1px solid var(--border)}
+  thead th:first-child,tbody td:first-child{text-align:left;position:sticky;left:0;background:inherit}
+  tbody td{padding:6px 10px;text-align:right;border-bottom:1px solid #f0f2f5}
+  tbody tr.std{background:#fafbfc;color:var(--muted)}
+  tbody tr.low td.lowsig{color:#dc2626;font-weight:600}
+  tbody tr:hover{background:#f7f9fc}
+  .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  button{background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:8px;
+         font-size:.9rem;cursor:pointer;transition:.15s}
+  button:hover{background:var(--accent-h)}
+  button:disabled{background:#c7cdd4;cursor:not-allowed}
+  button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  .steps{font-size:.86rem;color:var(--muted)}
+  .steps ol{margin:6px 0 0 18px;padding:0}
+  code{background:#eef1f5;padding:1px 5px;border-radius:4px;font-size:.85em}
+  .err{color:#dc2626;font-size:.9rem;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ba 同位素 δ 计算器</h1>
+  <div class="sub">LA-ICP-MS · 标准-样品-标准（SSB）校正 · 纯本地计算，数据不上传</div>
+
+  <div class="card">
+    <div class="row">
+      <div class="field">
+        <label>δ135/134 归一化偏移 (‰)</label>
+        <input id="off135" type="number" step="any" value="0.16">
+      </div>
+      <div class="field">
+        <label>δ137/134 归一化偏移 (‰)</label>
+        <input id="off137" type="number" step="any" value="0.44">
+      </div>
+      <div class="field">
+        <label>小数位数（显示）</label>
+        <input id="digits" type="number" value="6" min="0" max="15">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <div><b>点击选择</b> 或拖入原始数据 .xlsx 文件</div>
+      <div class="hint">读取 Sheet1（Source file / DateTime / Ba135_134 / Ba136_134 / Ba137_134 等列）</div>
+      <input type="file" id="file" accept=".xlsx,.xls">
+    </label>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="resultCard" style="display:none">
+    <div class="summary" id="summary"></div>
+    <div class="tablewrap">
+      <table id="tbl"></table>
+    </div>
+    <div class="btns">
+      <button id="dlXlsx">下载 Excel (.xlsx)</button>
+      <button id="dlCsv" class="ghost">下载 CSV</button>
+    </div>
+  </div>
+
+  <div class="card steps">
+    <b>处理流程与公式</b>
+    <ol>
+      <li>按 <code>DateTime</code> 从老到新排序，提取关键列；</li>
+      <li>每个样品取<b>前后相邻两个 NIST610 标准（Ba-FJ-*）比值的平均</b>作参考值 <code>R_std</code>；</li>
+      <li><code>δ = (R_样品 / R_std − 1) × 1000</code>（‰）；</li>
+      <li><code>δ2SE = √( (SE_s/R_s)² + ( √(SE₁²+SE₂²) / R_std )² ) × 1000</code>；</li>
+      <li>第二组 δ = 第一组 δ + 偏移量（仅 δ135、δ137，δ136 留空）。</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+let lastResults = [];
+
+/* ---------- 工具 ---------- */
+function num(v){
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return isNaN(n) ? null : n;
+}
+function cleanName(s){
+  if (s === null || s === undefined) return null;
+  return String(s).replace(/\.FIN_/gi, '').trim();
+}
+function parseDT(s){
+  if (s === null || s === undefined) return null;
+  let str = String(s).replace(/\(\d+\)/g, '').trim();
+  // 兼容 "14/12/2026 22:33:04.00" 或 "14/12/2026  22:33:04"
+  const m = str.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[ T]+(\d{1,2}):(\d{2}):(\d{2})/);
+  if (!m) return null;
+  return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +m[6]).getTime();
+}
+function fmt(v, d){
+  if (v === null || v === undefined || isNaN(v)) return '';
+  return Number(v).toFixed(d);
+}
+
+/* ---------- 核心处理 ---------- */
+function processData(aoa, off135, off137){
+  const rows = [];
+  for (let i = 1; i < aoa.length; i++){
+    const r = aoa[i];
+    if (!r) continue;
+    const name = cleanName(r[1]);
+    const dt = parseDT(r[2]);
+    if (!name || dt === null) continue;
+    rows.push({
+      name, dt,
+      beam: num(r[10]),
+      r135: num(r[12]), s135: num(r[13]),
+      r136: num(r[14]), s136: num(r[15]),
+      r137: num(r[16]), s137: num(r[17])
+    });
+  }
+  rows.sort((a, b) => a.dt - b.dt);
+
+  const isStd = i => rows[i].name.startsWith('Ba-FJ');
+
+  // 每个位置前后最近的标准
+  const prev = new Array(rows.length).fill(-1);
+  const next = new Array(rows.length).fill(-1);
+  let p = -1;
+  for (let i = 0; i < rows.length; i++){ if (isStd(i)) p = i; prev[i] = p; }
+  let nx = -1;
+  for (let i = rows.length - 1; i >= 0; i--){ if (isStd(i)) nx = i; next[i] = nx; }
+
+  function calcDelta(Rs, SEs, R1, SE1, R2, SE2){
+    const Rstd = (R1 + R2) / 2;
+    const delta = (Rs / Rstd - 1) * 1000;
+    const se2 = Math.sqrt((SEs/Rs)**2 + (Math.sqrt(SE1*SE1 + SE2*SE2)/Rstd)**2) * 1000;
+    return { delta, se2 };
+  }
+
+  return rows.map((r, i) => {
+    const o = {
+      name: r.name, '137Ba': r.beam,
+      '135/134': r.r135, '135_2SE': r.s135,
+      '136/134': r.r136, '136_2SE': r.s136,
+      '137/134': r.r137, '137_2SE': r.s137,
+      d135_A: null, d135_A_2SE: null,
+      d136_A: null, d136_A_2SE: null,
+      d137_A: null, d137_A_2SE: null,
+      d135_B: null, d135_B_2SE: null,
+      d137_B: null, d137_B_2SE: null,
+      _std: isStd(i)
+    };
+    if (o._std) return o;
+    const pp = prev[i], nn = next[i];
+    if (pp < 0 || nn < 0) return o;
+    for (const iso of ['135','136','137']){
+      const d = calcDelta(r['r'+iso], r['s'+iso],
+                          rows[pp]['r'+iso], rows[pp]['s'+iso],
+                          rows[nn]['r'+iso], rows[nn]['s'+iso]);
+      o['d'+iso+'_A'] = d.delta;   o['d'+iso+'_A_2SE'] = d.se2;
+    }
+    o.d135_B = o.d135_A + off135;  o.d135_B_2SE = o.d135_A_2SE;
+    o.d137_B = o.d137_A + off137;  o.d137_B_2SE = o.d137_A_2SE;
+    return o;
+  });
+}
+
+/* ---------- 渲染 ---------- */
+const COLS = ['name','137Ba','135/134','135_2SE','136/134','136_2SE','137/134','137_2SE',
+              'd135_A','d135_A_2SE','d136_A','d136_A_2SE','d137_A','d137_A_2SE',
+              'd135_B','d135_B_2SE','d137_B','d137_B_2SE'];
+const NUMCOLS = COLS.filter(c => c !== 'name');
+
+function renderTable(results, digits){
+  const thead = '<tr><th>样品</th>' + COLS.slice(1).map(c => `<th>${c}</th>`).join('') + '</tr>';
+  const tbody = results.map(r => {
+    const cls = r._std ? 'std' : (r['137Ba'] !== null && r['137Ba'] < 1 ? 'low' : '');
+    const tds = COLS.map(c => {
+      let v;
+      if (c === 'name') v = r.name;
+      else v = fmt(r[c], digits);
+      const lowcls = (c === '137Ba' && r['137Ba'] !== null && r['137Ba'] < 1) ? ' class="lowsig"' : '';
+      return `<td${lowcls}>${v}</td>`;
+    }).join('');
+    return `<tr class="${cls}">${tds}</tr>`;
+  }).join('');
+  $('tbl').innerHTML = thead + tbody;
+
+  const ns = results.filter(r => r._std).length;
+  const nsamp = results.filter(r => !r._std).length;
+  const nlow = results.filter(r => !r._std && r['137Ba'] !== null && r['137Ba'] < 1).length;
+  $('summary').innerHTML =
+    `共 <b>${results.length}</b> 行（标准 <b>${ns}</b>，样品 <b>${nsamp}</b>）` +
+    (nlow ? ` · <span style="color:#dc2626">低信号样品（¹³⁷Ba &lt; 1）<b>${nlow}</b> 个</span>` : '');
+  $('resultCard').style.display = 'block';
+}
+
+/* ---------- 下载 ---------- */
+function sheetFromResults(results, digits){
+  const aoa = [COLS.slice()];
+  for (const r of results){
+    aoa.push(COLS.map(c => c === 'name' ? r.name : (r[c] === null ? null : r[c])));
+  }
+  return aoa;
+}
+function downloadXlsx(){
+  const aoa = sheetFromResults(lastResults, +$('digits').value);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  XLSX.writeFile(wb, 'Ba_处理结果.xlsx');
+}
+function downloadCsv(){
+  const aoa = sheetFromResults(lastResults, +$('digits').value);
+  const csv = aoa.map(row => row.map(v => v === null ? '' : v).join(',')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Ba_处理结果.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- 入口 ---------- */
+function run(ab){
+  $('err').textContent = '';
+  try{
+    const wb = XLSX.read(ab, {type:'array'});
+    const ws = wb.Sheets['Sheet1'] || wb.Sheets[wb.SheetNames[0]];
+    if (!ws) throw new Error('找不到 Sheet1');
+    const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:true});
+    const off135 = Number($('off135').value) || 0;
+    const off137 = Number($('off137').value) || 0;
+    lastResults = processData(aoa, off135, off137);
+    renderTable(lastResults, Math.max(0, Math.min(15, +$('digits').value || 6)));
+  }catch(e){
+    $('err').textContent = '处理出错：' + e.message;
+    console.error(e);
+  }
+}
+
+$('drop').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) f.arrayBuffer().then(run);
+});
+['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => {
+  e.preventDefault(); $('drop').classList.add('drag');
+}));
+['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => {
+  e.preventDefault(); $('drop').classList.remove('drag');
+}));
+$('drop').addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) f.arrayBuffer().then(run);
+});
+$('dlXlsx').addEventListener('click', downloadXlsx);
+$('dlCsv').addEventListener('click', downloadCsv);
+</script>
+</body>
+</html>
