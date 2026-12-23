@@ -229,19 +229,38 @@ function fmt(v, d){
 
 /* ---------- Core processing ---------- */
 function processData(aoa, off135, off137){
+  // 按表头名称自动识别列位置（兼容有/无前导空列的不同导出格式）
+  const header = aoa[0] || [];
+  const col = {};
+  header.forEach((h, i) => {
+    const k = String(h === null || h === undefined ? '' : h).trim();
+    if (k === 'Source file') col.source = i;
+    else if (k === 'DateTime') col.dt = i;
+    else if (k === 'Ba137Beam') col.beam = i;
+    else if (k === 'Ba135_134') col.r135 = i;
+    else if (k === 'Ba135_134_Int2SE') col.s135 = i;
+    else if (k === 'Ba136_134') col.r136 = i;
+    else if (k === 'Ba136_134_Int2SE') col.s136 = i;
+    else if (k === 'Ba137_134') col.r137 = i;
+    else if (k === 'Ba137_134_Int2SE') col.s137 = i;
+  });
+  for (const k of ['source','dt','beam','r135','s135','r136','s136','r137','s137']){
+    if (col[k] === undefined) throw new Error('Column not found: ' + k);
+  }
+
   const rows = [];
   for (let i = 1; i < aoa.length; i++){
     const r = aoa[i];
     if (!r) continue;
-    const name = cleanName(r[1]);
-    const dt = parseDT(r[2]);
+    const name = cleanName(r[col.source]);
+    const dt = parseDT(r[col.dt]);
     if (!name || dt === null) continue;
     rows.push({
       name, dt,
-      beam: num(r[10]),
-      r135: num(r[12]), s135: num(r[13]),
-      r136: num(r[14]), s136: num(r[15]),
-      r137: num(r[16]), s137: num(r[17])
+      beam: num(r[col.beam]),
+      r135: num(r[col.r135]), s135: num(r[col.s135]),
+      r136: num(r[col.r136]), s136: num(r[col.s136]),
+      r137: num(r[col.r137]), s137: num(r[col.s137])
     });
   }
   rows.sort((a, b) => a.dt - b.dt);
